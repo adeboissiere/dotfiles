@@ -1,118 +1,73 @@
+;; Home-row modifiers, symbols/numbers, and the macOS top-row workaround.
 (defcfg
   process-unmapped-keys yes
-  concurrent-tap-hold   yes
+  concurrent-tap-hold yes
 )
 
-(defsrc
-  esc
-  grv  1    2    3    4    5    6    7    8    9    0    -    =    bspc
-  tab  q    w    e    r    t    y    u    i    o    p    [    ]    \
-  caps a    s    d    f    g    h    j    k    l    ;    '    ret
-  lsft z    x    c    v    b    n    m    ,    .    /    rsft
-  lctl lmet lalt           spc            ralt rmet rctl
-)
-
+;; Required even when all mappings use deflayermap.
+(defsrc)
 (defvar
-  chord-time 40
-  tap-time   200
-  hold-time  200
-  caps-timeout 2000
-
-  left-hand-keys (
-    q w e r t
-    a s d f g
-    z x c v b
-  )
-  right-hand-keys (
-    y u i o p
-    h j k l ;
-    n m , . /
-  )
+  timing 170
+  chord-time 25
 )
 
-(defchordsv2
-  (f j)   (caps-word-toggle $caps-timeout)                            $chord-time all-released (num)
+;; Tap for the letter; hold for the modifier.
+;; Space and Esc also have hold actions; the top row uses the macOS workaround.
+(deflayermap (base)
+  a (tap-hold $timing $timing a lctl)
+  s (tap-hold $timing $timing s lalt)
+  d (tap-hold $timing $timing d lmet)
+  f (tap-hold $timing $timing f lsft)
+  j (tap-hold $timing $timing j rsft)
+  k (tap-hold $timing $timing k rmet)
+  l (tap-hold $timing $timing l ralt)
+  ; (tap-hold $timing $timing ; rctl)
 
-  (w e)   S-9                                                         $chord-time all-released (base)
-  (s d)   (tap-hold $chord-time $hold-time [ (multi lalt lmet))       $chord-time all-released (base)
-  (x c)   S-[                                                         $chord-time all-released (base)
-  (s f)   (multi lalt lsft)                                           $chord-time all-released (num)
-  (d f)   (multi met lsft)                                            $chord-time all-released (num)
+  ;; Tap Space normally; hold for 150 ms to access symbols/numbers.
+  spc (tap-hold $timing 150 spc (layer-while-held symbols))
 
-  (j k)   (tap-hold $chord-time $hold-time esc (multi rsft rmet))     $chord-time all-released (num)
-  (i o)   S-0                                                         $chord-time all-released (base)
-  (k l)   (tap-hold $chord-time $hold-time ] (multi rmet ralt))       $chord-time all-released (base)
-  (, .)   S-]                                                         $chord-time all-released (base)
+  ;; Tap Esc normally; hold for 170 ms to reload this configuration.
+  esc (tap-hold $timing $timing esc lrld)
+
+  ;; Restore the MacBook's top-row functions without holding Fn.
+  f1 brdn   f2 brup   f3 mctl   f4 sls   f5 dtn   f6 dnd
+  f7 prev   f8 pp     f9 next   f10 mute f11 vold f12 volu
+  ;; Also send Fn to macOS for its other shortcuts (e.g. Fn+C).
+  fn (multi fn (layer-while-held fkeys))
 )
 
-(defalias
-  a   (tap-hold $tap-time $hold-time a lctl)
-  r   (tap-hold $tap-time $hold-time r lalt)
-  s   (tap-hold $tap-time $hold-time s lmet)
-  t   (tap-hold $tap-time $hold-time t lsft)
-  n   (tap-hold $tap-time $hold-time n rsft)
-  e   (tap-hold $tap-time $hold-time e rmet)
-  i   (tap-hold $tap-time $hold-time i ralt)
-  o   (tap-hold $tap-time $hold-time o rctl)
+;; Existing symbol/number assignments (US-layout keycodes).
+(deflayermap (symbols)
+  q `     w S-2   e S-4   r S-5   t S-7
+  y -     u 7     i 8     o 9     p /
 
-  esc (tap-hold-release $tap-time $hold-time esc lrld)
+  a S-1   s S-3   d S--   f S-'   g '
+  h S-=   j 4     k 5     l 6     ; S-8
 
-  num  (layer-toggle num)
-  caps (layer-toggle motions)
-)
+  x S-6   c S-\   v \     b S-`
+  n 0     m 1     , 2     . 3     / =
 
-(deflayer base
-  @esc
-  grv   1    2    3    4    5    6    7    8    9    0    -    =    bspc
-  tab   q    w    f    p    b    j    l    u    y    ;    [    ]    \
-  @caps @a   @r   @s   @t   g    m    @n   @e   @i   @o   '    ret
-  lsft  z    x    c    d    v    k    h    ,    .    /    rsft
-  lctl  @num lalt           spc            ralt rmet rctl
-)
-
-(deflayermap (num)
-  q `
-  w S-2
-  e S-4
-  r S-5
-  t S-7
-  a S-1
-  s S-3
-  d S--
-  f S-'
-  g '
-  x S-6
-  c S-\
-  v \
-  b S-`
-  y -
-  u 7
-  i 8
-  o 9
-  p /
-  h S-=
-  j 4
-  k 5
-  l 6
-  ; S-8
-  n 0
-  m 1
-  , 2
-  . 3
-  / =
-  spc  spc
+  spc spc
   bspc bspc
-  ___  XX
+  ;; Keep the existing behavior: unassigned keys do nothing on this layer.
+  ___ XX
 )
 
-(deflayermap (motions)
-  h left
-  j down
-  k up
-  l right
-  u 🔅
-  i 🔆
-  o 🔉
-  p 🔊
-  ___ XX
+;; J+K sends Escape outside the symbols layer.
+;; The remaining chords are active only on the symbols layer.
+;; Preserve the original bracket chords' modifier actions when held.
+(defchordsv2
+  (j k) esc                                                        $chord-time all-released (symbols)
+  (w e) S-9                                                        $chord-time all-released (base fkeys)
+  (i o) S-0                                                        $chord-time all-released (base fkeys)
+  (s d) (tap-hold $chord-time $timing [ (multi lalt lmet))            $chord-time all-released (base fkeys)
+  (k l) (tap-hold $chord-time $timing ] (multi rmet ralt))            $chord-time all-released (base fkeys)
+  (x c) S-[                                                        $chord-time all-released (base fkeys)
+  (, .) S-]                                                        $chord-time all-released (base fkeys)
+)
+
+;; Fn + top row sends ordinary F1-F12; other keys inherit the base layer.
+(deflayermap (fkeys)
+  f1 f1   f2 f2   f3 f3   f4 f4   f5 f5   f6 f6
+  f7 f7   f8 f8   f9 f9   f10 f10 f11 f11 f12 f12
 )
